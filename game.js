@@ -155,7 +155,7 @@ script(b+'app-compat.js').then(function(){return Promise.all([script(b+'auth-com
 db.collection('saves').doc(u.uid).get().then(function(s){if(s.exists){var d=clean(s.data());if(d.races>=sv.races)sv=d}if(!sv.name)sv.name=(u.displayName||'').split(' ')[0].slice(0,12);paint(ME,PAINT[sv.paint]);save();menu()}).catch(function(){cloudNote='Could not reach your online save. Progress is still kept on this device.';user=null;menu()})});menu()}).catch(function(){cloudNote='Google sign-in could not load.';menu()})}
 function cloudSave(){if(user&&db)db.collection('saves').doc(user.uid).set(sv).then(function(){cloudNote=''}).catch(function(){cloudNote='The last change was saved on this device only.'})}
 function signIn(){firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(function(){cloudNote='Google sign-in did not finish. Try again.';menu()})}
-function stats(){var l=sv.lv;return{top:62+l.engine*2.7+l.aero*.5,acc:7.6+l.engine*.95,grip:14+l.tyres*1.15,brake:14+l.brakes*1.9,aero:1+l.aero*.75}}
+function stats(){var l=sv.lv;return{top:62+l.engine*2.7+l.aero*.5,acc:7.6+l.engine*.95,grip:17.5+l.tyres*1.2,brake:14+l.brakes*1.9,aero:1+l.aero*.75}}
 
 // ---------- screens ----------
 var state='menu',screen='home',LAPS=3,ui=$('ui');
@@ -240,7 +240,12 @@ $('pause').onclick=pause;
 var K={},touch=matchMedia('(pointer:coarse)').matches,T0={};if(touch)document.body.classList.add('t');
 addEventListener('keydown',function(e){if(/INPUT/.test(e.target.tagName))return;K[e.code]=1;if(/Arrow|Space/.test(e.code)&&state!='menu')e.preventDefault();if(e.repeat)return;if(e.code=='KeyC')camMode=(camMode+1)%3;if(e.code=='KeyR'&&state=='race'){ME.lat=0;ME.psi=0;ME.u=Math.min(ME.u,8);ME.w=0}if(e.code=='Escape')pause()});
 addEventListener('keyup',function(e){K[e.code]=0});addEventListener('blur',function(){K={}});
-[['tl','l'],['tr','r'],['tb','b'],['td','d']].forEach(function(o){var b=$(o[0]),f=function(v){return function(e){e.preventDefault();T0[o[1]]=v;b.classList.toggle('on',!!v)}};b.addEventListener('pointerdown',f(1));['pointerup','pointercancel','pointerleave'].forEach(function(n){b.addEventListener(n,f(0))})});
+// One thumb steers: slide between the arrows, further out turns harder.
+(function(){var id=null,z=$('touch');function set(e){var a=$('tl').getBoundingClientRect(),b=$('tr').getBoundingClientRect(),m=(a.right+b.left)/2,d=(e.clientX-m)/(a.width*.62),v=Math.abs(d)<.08?0:Math.sign(d)*Math.min(1,.45+Math.abs(d)*.55);T0.s=v;$('tl').classList.toggle('on',v<0);$('tr').classList.toggle('on',v>0)}
+function end(e){if(e.pointerId!==id)return;id=null;T0.s=0;$('tl').classList.remove('on');$('tr').classList.remove('on')}
+addEventListener('pointerdown',function(e){if(z.hidden||id!==null||(state!='race'&&state!='count')||paused||e.clientX>innerWidth*.5||e.clientY<innerHeight*.4||e.target.closest('#ui,#pause'))return;id=e.pointerId;e.preventDefault();set(e)});
+addEventListener('pointermove',function(e){if(e.pointerId===id)set(e)});addEventListener('pointerup',end);addEventListener('pointercancel',end)})();
+[['tb','b'],['td','d']].forEach(function(o){var b=$(o[0]),f=function(v){return function(e){e.preventDefault();T0[o[1]]=v;b.classList.toggle('on',!!v)}};b.addEventListener('pointerdown',f(1));['pointerup','pointercancel','pointerleave'].forEach(function(n){b.addEventListener(n,f(0))})});
 document.addEventListener('contextmenu',function(e){e.preventDefault()});
 var demo=false;
 
@@ -251,13 +256,13 @@ function wrap(a){return Math.atan2(Math.sin(a),Math.cos(a))}
 var EDGE=W+5.8;
 function pilot(c,s){var k=at(kp,S0+c.p+c.u*.3),tv=at(vp,S0+c.p+c.u*.25)*Math.sqrt(s.grip/15)*.93,pd=Math.max(-.22,Math.min(.22,(at(line,S0+c.p+c.u*.6)-c.lat)*.05));return{cu:k+(pd-c.psi)*.1,g:c.u<tv?1:0,b:c.u>tv+1.5?1:0,d:0}}
 function drive(c,dt){var s=stats(),u=c.u,av=Math.abs(u),grass=Math.abs(c.lat)>W+1,I,auto=demo||c.fin;
-var grip=(s.grip+s.aero*Math.pow(av/60,2)*2)*(grass?.55:1),smax=Math.min(.15,grip*1.12/Math.max(u*u,1));
+var grip=(s.grip+s.aero*Math.pow(av/60,2)*2)*(grass?.55:1),smax=Math.min(.2,grip*1.3/Math.max(u*u,1));
 if(auto){I=pilot(c,s);I.s=Math.max(-1,Math.min(1,I.cu/smax));if(c.fin)I.g=u<35?1:0}
-else{I={s:(K.ArrowRight||K.KeyD||T0.r?1:0)-(K.ArrowLeft||K.KeyA||T0.l?1:0),b:K.ArrowDown||K.KeyS||T0.b?1:0,d:K.Space||T0.d?1:0};I.g=touch?(I.b?0:1):(K.ArrowUp||K.KeyW?1:0)}
+else{I={s:(K.ArrowRight||K.KeyD?1:0)-(K.ArrowLeft||K.KeyA?1:0)||T0.s||0,b:K.ArrowDown||K.KeyS||T0.b?1:0,d:K.Space||T0.d?1:0};I.g=touch?(I.b?0:1):(K.ArrowUp||K.KeyW?1:0)}
 if(state=='count'){I.g=0;I.b=0;I.s=0}
-c.st+=(I.s-c.st)*(1-Math.exp(-dt*(Math.abs(I.s)<Math.abs(c.st)?11:auto?14:6)));
-var cu=c.st*smax,k=at(kp,S0+c.p+u*.12);if(sv.assist&&!auto&&u>5)cu+=k*.5*Math.min(1,grip/Math.max(1,Math.abs(k)*u*u))-c.psi*.035*(1-Math.abs(c.st));
-var g=I.d&&av>8?grip*.55:grip,r=u*cu*(I.d&&av>8?1.45:1)+c.w*.045,F=Math.max(-g,Math.min(g,r*u-c.w*8));
+c.st+=(I.s-c.st)*(1-Math.exp(-dt*(I.s*c.st<0?20:Math.abs(I.s)<Math.abs(c.st)?13:auto?14:11)));
+var cu=c.st*smax,k=at(kp,S0+c.p+u*.12);if(sv.assist&&!auto&&u>5)cu+=k*.5*Math.min(1,grip/Math.max(1,Math.abs(k)*u*u))-c.psi*.03*Math.pow(1-Math.abs(c.st),2);
+var g=I.d&&av>8?grip*.55:grip,r=u*cu*(I.d&&av>8?1.65:1)+c.w*.045,F=Math.max(-g,Math.min(g,r*u-c.w*8));
 c.w+=(-r*u+F)*dt;c.w*=Math.exp(-dt*(I.d?.7:2));c.w=Math.max(-16,Math.min(16,c.w));
 var a=I.g*s.acc*(1-Math.pow(Math.max(0,u)/s.top,2.4))*(u<18?1.25:1);if(I.b)a=u>.6?-s.brake*(grass?.6:1):(u>-7?-4:0);
 a-=u*.012+(grass?u*.32:0)+Math.sign(u)*Math.min(av,.4)+Math.abs(c.w)*.22*Math.sign(u);if(I.d)a-=3*Math.sign(u);
@@ -277,7 +282,7 @@ else{s=Math.sign(d||1);a.p-=s*x*wa;b.p+=s*x*wb;var rel=(a.u-b.u)*s;if(rel>0){if(
 var v3=new T.Vector3(),camP=null,cl=new T.Vector3(),camY=0;
 function pose(c,dt){var s=S0+c.p,p=at(pt,s),t=at(tn,s),r=at(rt,s),k=at(kp,s);c.g.position.copy(p).addScaledVector(r,c.lat);var off=Math.max(0,Math.abs(c.lat)-W);c.g.position.y+=off>.5?.0:.055-Math.max(0,off)*.1;c.yaw=Math.atan2(t.x,t.z)-c.psi;c.g.rotation.set(-Math.asin(t.y)*Math.cos(c.psi),c.yaw,0,'YXZ');
 var la=T.MathUtils.clamp(k*c.u*c.u*.0026+(c==ME?c.st*c.u*.0004:0),-.05,.05),pi=T.MathUtils.clamp(-(c.acc||0)*.0016,-.014,.026),q=Math.min(1,dt*7);c.b.rotation.z+=(la-c.b.rotation.z)*q;c.b.rotation.x+=(pi-c.b.rotation.x)*q;c.b.position.y=(c.grass?.022:.003)*Math.sin(time*(c.grass?47:31)+c.lat)*Math.min(1,c.u/12);
-c.tail.color.setRGB(c.br?1:.42,c.br?.07:.012,c.br?.04:.008);c.w4.forEach(function(w){w[1].rotation.x+=c.u*dt/.352;if(w[2])w[0].rotation.y=-T.MathUtils.clamp(c.st*(c==ME?.36*(1-Math.min(.75,c.u/70)):.3),-.45,.45)})}
+c.tail.color.setRGB(c.br?1:.42,c.br?.07:.012,c.br?.04:.008);c.w4.forEach(function(w){w[1].rotation.x+=c.u*dt/.352;if(w[2])w[0].rotation.y=-T.MathUtils.clamp(c.st*(c==ME?.55*(1-Math.min(.6,c.u/90)):.3),-.55,.55)})}
 // tyre marks
 var SN=700,sp=new Float32Array(SN*18),sg0=new T.BufferGeometry(),si=0;sg0.setAttribute('position',new T.BufferAttribute(sp,3));var skid=new T.Mesh(sg0,new T.MeshBasicMaterial({color:0x050505,transparent:true,opacity:.42,depthWrite:false,side:DS,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));skid.frustumCulled=false;S.add(skid);var lastW=[null,null];
 function skidClear(){sp.fill(0);sg0.attributes.position.needsUpdate=true;lastW=[null,null]}
