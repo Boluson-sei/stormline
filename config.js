@@ -1,6 +1,6 @@
 // Public web settings for Google sign-in. Access is controlled by the Firestore rules, not by hiding these.
-// Google sign-in stays off until it is enabled in Firebase; then set STORMLINE_GOOGLE_READY to true.
-var STORMLINE_GOOGLE_READY = false;
+// Set to false to hide the Google sign-in button.
+var STORMLINE_GOOGLE_READY = true;
 window.STORMLINE_FIREBASE = !STORMLINE_GOOGLE_READY ? null : {
   apiKey: "AIzaSyAkaEP0ANnXYLIuHJ8REfZT69uQ7rIPeN0",
   authDomain: "stormline-ef129.firebaseapp.com",
