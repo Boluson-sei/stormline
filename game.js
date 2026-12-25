@@ -312,9 +312,9 @@ if(state=='race'||state=='done')cars.forEach(function(c){if(!c.on)return;if(!c.f
 if(c==ME&&!c.fin&&c.p>=c.nl*LEN){var l=clock-lapT;lapT=clock;if(!bestLap||l<bestLap)bestLap=l;c.nl++;note(c.nl==LAPS?'Final lap':'Lap '+fmt(l))}})}
 function send(now){if(!role||role=='wait')return;if(role=='guest')cast({k:'s',d:pack(ME)});else cast({k:'a',l:cars.filter(function(c){return c.on&&(c==ME||c.ai||c.net)}).map(function(c){return[c.id,pack(c)]})})}
 var up=0,acc=0,slow=0,fast=0,PR=Math.min(devicePixelRatio||1,1.75);
-function frame(dt){time+=dt;skyM.uniforms.t.value=time;
-if(state!='menu'&&!paused){if(state=='count'){var a=Math.ceil(cd);cd-=dt;var b=Math.ceil(cd);if(a!=b&&b<=3){$('msg').textContent=b>0?b:'Go';beep(b>0?440:880)}if(cd<=0){state='race'}}else{clock+=dt;if($('msg').textContent&&clock>1)$('msg').textContent=''}
-acc+=dt;while(acc>=1/120){step(1/120);acc-=1/120}sendT-=dt;if(sendT<=0){sendT=1/15;send()}}
+function advance(dt){if(state!='menu'&&!paused){if(state=='count'){var a=Math.ceil(cd);cd-=dt;var b=Math.ceil(cd);if(a!=b&&b<=3){$('msg').textContent=b>0?b:'Go';beep(b>0?440:880)}if(cd<=0){state='race'}}else{clock+=dt;if($('msg').textContent&&clock>1)$('msg').textContent=''}
+acc+=dt;while(acc>=1/120){step(1/120);acc-=1/120}sendT-=dt;if(sendT<=0){sendT=1/15;send()}}}
+function frame(dt){time+=dt;skyM.uniforms.t.value=time;advance(dt);
 if(note0>0&&(note0-=dt)<=0)$('note').textContent='';
 cars.forEach(function(c){if(c.on)pose(c,paused?0:dt)});ME.g.updateMatrixWorld();marks();smoke(dt);sound();shake*=Math.exp(-dt*6);
 var b0=ME.g.position,wide=innerWidth>innerHeight;
@@ -329,6 +329,9 @@ cars.forEach(function(c){if(c==ME||!c.on)return;v3.copy(c.g.position);v3.y+=1.75
 if((up-=dt)<=0){up=.1;list();$('lap').firstChild.textContent=Math.min(LAPS,Math.max(1,ME.nl))+'/'+LAPS;$('clock').textContent=fmt(clock);$('spd').firstChild.textContent=Math.abs(Math.round(ME.u*3.6));$('gear').textContent=ME.u<-.5?'R':gear;drawMap();if(state=='done'&&resT)resT();if(state=='race'&&note0<=0&&Math.abs(ME.psi)>2&&ME.u>3)note('Wrong way')}}
 function adapt(raw){if(document.hidden||raw>.3)return;if(raw>.027){slow++;fast=0}else{slow=Math.max(0,slow-.5)}if(slow>70){slow=0;if(PR>1){PR=Math.max(1,PR-.35)}else if(sl.shadow.mapSize.x>1024){sl.shadow.mapSize.set(1024,1024);if(sl.shadow.map){sl.shadow.map.dispose();sl.shadow.map=null}}else if(PR>.65)PR-=.15;R.setPixelRatio(PR);size()}}
 showroom();if(/join=\w{5}/.test(location.hash))screen='online';menu();cloudInit();
-var last=0;requestAnimationFrame(function f(n){var d=last?(n-last)/1000:0;last=n;adapt(d);frame(Math.min(d,.1));requestAnimationFrame(f)});
+var last=0;requestAnimationFrame(function f(){var n=performance.now(),d=last?(n-last)/1000:0;last=n;adapt(d);frame(Math.min(d,.1));requestAnimationFrame(f)});
+// Browsers stop drawing hidden tabs. Keep an online race running so the others are not cut off.
+setInterval(function(){var n=performance.now(),d=(n-last)/1000;if(role&&state!='menu'&&last&&d>.3){last=n;sendT=0;advance(Math.min(d,3))}},200);
+addEventListener('hashchange',function(){if(state=='menu'&&!role&&/join=\w{5}/.test(location.hash))go('online')});
 
 })();
